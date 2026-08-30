@@ -11,13 +11,13 @@
     </div>
 
     <div class="url-bar">
-        <input type="text" placeholder="أو الصق رابط الملف الصوتي المباشر هنا..." readonly />
-        <i class="fa-solid fa-wand-magic-sparkles sparkle"></i>
+        <input type="text" placeholder="أو الصق رابط الملف الصوتي المباشر هنا..." id="audio-url-input" />
+        <i class="fa-solid fa-wand-magic-sparkles sparkle" id="load-url-btn" style="cursor: pointer;" title="تحميل الرابط"></i>
     </div>
 
     <div class="sec-options">
-        <div class="sec-box">استيراد من السحابة</div>
-        <div class="sec-box">تجربة عينة صوتية</div>
+        <div class="sec-box" id="cloud-import-btn" style="cursor: pointer;">استيراد من السحابة</div>
+        <div class="sec-box" id="sample-load-btn" style="cursor: pointer;">تجربة عينة صوتية</div>
     </div>
 
     <div class="divider">تحديد جودة ترميز المسار الصوتي</div>
@@ -68,15 +68,17 @@
     .upload-zone i { font-size: 30px; display: block; margin-bottom: 10px; color: #fff; }
     .upload-zone input[type="file"] { position: absolute; top:0; left:0; width:100%; height:100%; opacity:0; cursor:pointer; }
     .url-bar { position: relative; margin-bottom: 15px; }
-    .url-bar input { width: 100%; background:#1e1e1e; border:1px solid #2d2d2d; padding:12px; border-radius:8px; color:#fff; box-sizing:border-box; text-align:right; }
-    .sparkle { position: absolute; left: 15px; top: 14px; color: #f1c40f; }
+    .url-bar input { width: 100%; background:#1e1e1e; border:1px solid #2d2d2d; padding:12px 40px 12px 12px; border-radius:8px; color:#fff; box-sizing:border-box; text-align:right; }
+    .sparkle { position: absolute; right: 15px; left: auto; top: 14px; color: #f1c40f; }
     .sec-options { display: flex; gap: 10px; margin-bottom: 20px; }
-    .sec-box { flex:1; background:#1e1e1e; border:1px solid #2d2d2d; padding:10px; border-radius:8px; font-size:13px; color:#fff; }
+    .sec-box { flex:1; background:#1e1e1e; border:1px solid #2d2d2d; padding:10px; border-radius:8px; font-size:13px; color:#fff; transition: 0.2s; }
+    .sec-box:hover { background: #262626; border-color: #00b894; }
     .divider { color: #a0a0a0; font-size: 13px; margin: 15px 0; }
-    .tags { display: flex; justify-content: center; gap: 8px; margin-bottom: 20px; }
+    .tags { display: flex; justify-content: center; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
     .tags span { background: #262626; border: 1px solid #2d2d2d; padding: 5px 12px; border-radius: 6px; font-size: 12px; }
     .result-box { display: none; background: #181818; padding: 15px; border-radius: 10px; border: 1px solid #2d2d2d; margin-top: 15px; }
-    .action-btn { background: #00b894; color: white; border: none; padding: 12px; width: 100%; font-size: 15px; font-weight: bold; border-radius: 8px; cursor: pointer; margin-top: 10px; }
+    .action-btn { background: #00b894; color: white; border: none; padding: 12px; width: 100%; font-size: 15px; font-weight: bold; border-radius: 8px; cursor: pointer; margin-top: 10px; transition: 0.2s; }
+    .action-btn:hover { background: #019875; }
     .status-msg { margin: 10px 0; color: #f39c12; font-size: 13px; }
     .dl-btn { display: inline-block; margin-top: 12px; padding: 8px 20px; background: #3498db; color: white; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 14px; }
     audio { width: 100%; margin-top: 5px; }
@@ -94,36 +96,112 @@
         var dlZone = document.getElementById('download-zone');
         var resPlayer = document.getElementById('result-player');
         var dlAction = document.getElementById('download-action');
+        var urlInput = document.getElementById('audio-url-input');
+        var loadUrlBtn = document.getElementById('load-url-btn');
+        var sampleBtn = document.getElementById('sample-load-btn');
+        var cloudBtn = document.getElementById('cloud-import-btn');
         var loadedBuffer = null;
 
         if(!fileIn) return;
 
+        function processAudioData(arrayBuffer, displayName) {
+            upText.innerText = "تم اختيار: " + displayName;
+            var blob = new Blob([arrayBuffer], { type: 'audio/wav' });
+            origAudio.src = URL.createObjectURL(blob);
+            pZone.style.display = 'block';
+            dlZone.style.display = 'none';
+            statusMsg.innerText = "جاري تحليل وفك ترميز الملف الصوتي...";
+
+            var actx = new (window.AudioContext || window.webkitAudioContext)();
+            actx.decodeAudioData(arrayBuffer.slice(0), function(buf) {
+                loadedBuffer = buf;
+                statusMsg.innerText = "الملف جاهز الآن للفلترة والتنقية.";
+            }, function(err) {
+                console.error(err);
+                statusMsg.innerText = "عذراً، لم نتمكن من قراءة الملف. يرجى التأكد من صيغة الملف الصوتي.";
+            });
+        }
+
         fileIn.addEventListener('change', function(e) {
             var file = e.target.files[0];
             if(file) {
-                upText.innerText = "تم اختيار: " + file.name;
-                origAudio.src = URL.createObjectURL(file);
-                pZone.style.display = 'block';
-                dlZone.style.display = 'none';
-                statusMsg.innerText = "جاري تجهيز الملف فوريّاً...";
-                
                 var reader = new FileReader();
                 reader.onload = function(evt) {
-                    var actx = new (window.AudioContext || window.webkitAudioContext)();
-                    actx.decodeAudioData(evt.target.result, function(buf) {
-                        loadedBuffer = buf;
-                        statusMsg.innerText = "الملف جاهز الآن للفلترة والتنقية.";
-                    }, function() {
-                        statusMsg.innerText = "عذراً، يرجى تجربة ملف MP3 أو WAV آخر.";
-                    });
+                    processAudioData(evt.target.result, file.name);
                 };
                 reader.readAsArrayBuffer(file);
             }
         });
 
+        // تفعيل خيار إدخال الرابط المباشر
+        loadUrlBtn.addEventListener('click', function() {
+            var url = urlInput.value.trim();
+            if(!url) {
+                alert('يرجى إدخال رابط صوتي مباشر أولاً.');
+                return;
+            }
+            statusMsg.innerText = "جاري تحميل الملف من الرابط...";
+            pZone.style.display = 'block';
+            
+            fetch(url)
+                .then(function(res) { return res.arrayBuffer(); })
+                .then(function(ab) {
+                    processAudioData(ab, "ملف عبر الرابط المباشر");
+                })
+                .catch(function(e) {
+                    console.error(e);
+                    statusMsg.innerText = "فشل تحميل الرابط. قد تكون المشكلة بسبب قيود CORS الخاصة بالموقع المضيف.";
+                });
+        });
+
+        // عينة صوتية تجريبية جاهزة للاختبار الفوري
+        sampleBtn.addEventListener('click', function() {
+            statusMsg.innerText = "جاري تحميل عينة صوتية تجريبية...";
+            pZone.style.display = 'block';
+            
+            // توليد نغمة تجريبية مع صدى وهمي للفحص السريع
+            var actx = new (window.AudioContext || window.webkitAudioContext)();
+            var sampleRate = actx.sampleRate;
+            var duration = 3;
+            var frameCount = sampleRate * duration;
+            var myBuf = actx.createBuffer(1, frameCount, sampleRate);
+            var channelData = myBuf.getChannelData(0);
+            
+            for (var i = 0; i < frameCount; i++) {
+                channelData[i] = Math.sin(i * 2 * Math.PI * 440 / sampleRate) * 0.5;
+                if(i > 2000 && i < frameCount - 2000) {
+                    channelData[i] += channelData[i - 2000] * 0.4; // إضافة صدى مصطنع للاختبار
+                }
+            }
+
+            // تحويل الـ AudioBuffer إلى ArrayBuffer WAV
+            var numOfChan = 1,
+                len = frameCount * numOfChan * 2 + 44,
+                ab = new ArrayBuffer(len), view = new DataView(ab);
+            
+            view.setUint32(0, 0x46464952, true); view.setUint32(4, len - 8, true); view.setUint32(8, 0x45564157, true);
+            view.setUint32(12, 0x20746d66, true); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+            view.setUint16(22, numOfChan, true); view.setUint32(24, sampleRate, true);
+            view.setUint32(28, sampleRate * 2 * numOfChan, true); view.setUint16(32, numOfChan * 2, true);
+            view.setUint16(34, 16, true); view.setUint32(36, 0x61746164, true); view.setUint32(40, len - 44, true);
+
+            var pos = 44;
+            for (var i = 0; i < frameCount; i++) {
+                var sample = Math.max(-1, Math.min(1, channelData[i]));
+                sample = sample < 0 ? sample * 0x8000 : sample * 0x7FFF;
+                view.setInt16(pos, sample, true); pos += 2;
+            }
+
+            processAudioData(ab, "عينة صوتية تجريبية (صدى اختبار)");
+        });
+
+        cloudImportBtn.addEventListener('click', function() {
+            fileIn.click();
+        });
+
         cleanBtn.addEventListener('click', function() {
             if(!loadedBuffer) return;
-            statusMsg.innerText = "جاري تصفية ترددات الصدى والارتداد...";
+            statusMsg.innerText = "جاري تصفية ترددات الصدى والارتداد وإزالة التشويش...";
             
             var octx = new OfflineAudioContext(loadedBuffer.numberOfChannels, loadedBuffer.length, loadedBuffer.sampleRate);
             var src = octx.createBufferSource();
@@ -167,7 +245,10 @@
                 var url = URL.createObjectURL(blob);
                 resPlayer.src = url; dlAction.href = url;
                 dlZone.style.display = 'block';
-                statusMsg.innerText = "تمت التنقية بنجاح!";
+                statusMsg.innerText = "تمت التنقية وإزالة الصدى بنجاح!";
+            }).catch(function(err) {
+                console.error(err);
+                statusMsg.innerText = "حدث خطأ أثناء معالجة الفلاتر الصوتية.";
             });
         });
     });
